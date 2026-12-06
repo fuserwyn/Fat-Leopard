@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { importWithApi, mockFetch } from "./testApi";
 
 const uiLang = vi.hoisted(() => ({ current: "en" as "en" | "ru" }));
-vi.mock("./uiLang", () => ({ getStoredUILang: () => uiLang.current }));
+const setUILang = vi.hoisted(() => vi.fn());
+vi.mock("./uiLang", () => ({ getStoredUILang: () => uiLang.current, setUILang }));
 
 beforeEach(() => {
   uiLang.current = "en";
+  setUILang.mockClear();
 });
 
 afterEach(() => {
@@ -68,6 +70,33 @@ describe("sendMiniappPrivateText", () => {
     const failing = api.sendMiniappPrivateText("init", REPORT);
     await vi.advanceTimersByTimeAsync(2000);
     expect(await failing).toEqual({ ok: false, error: "invalid_init_data" });
+  });
+
+  it("switches the app language when Leo changed it on request in chat", async () => {
+    const api = await load();
+    vi.useFakeTimers();
+    const replies = [
+      { ok: true, reply_text: "🌐 Готово! Теперь говорю с тобой по-русски", ui_lang: "ru" },
+      { ok: true },
+      { ok: true },
+    ];
+    mockFetch((s) => (s.path.endsWith("/messages") ? { json: { ok: true, pending: true } } : { json: replies.shift() ?? { ok: true } }));
+    const waiting = api.sendMiniappPrivateText("init", "switch to Russian");
+    await vi.advanceTimersByTimeAsync(1500 * 4);
+    expect(await waiting).toEqual({ ok: true, replyParts: ["🌐 Готово! Теперь говорю с тобой по-русски"] });
+    expect(setUILang).toHaveBeenCalledWith("ru");
+
+    // Тот же язык или мусор — ничего не переключаем.
+    setUILang.mockClear();
+    replies.push({ ok: true, reply_text: "ok", ui_lang: "en" }, { ok: true }, { ok: true });
+    const same = api.sendMiniappPrivateText("init", "hi");
+    await vi.advanceTimersByTimeAsync(1500 * 4);
+    await same;
+    replies.push({ ok: true, reply_text: "ok", ui_lang: "de" }, { ok: true }, { ok: true });
+    const junk = api.sendMiniappPrivateText("init", "hi");
+    await vi.advanceTimersByTimeAsync(1500 * 4);
+    await junk;
+    expect(setUILang).not.toHaveBeenCalled();
   });
 
   it("says where to look when the server accepted the message without a reply", async () => {

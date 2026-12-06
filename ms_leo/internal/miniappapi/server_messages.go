@@ -130,6 +130,10 @@ func (s *Server) handlePostPersonalReplyPoll(w http.ResponseWriter, r *http.Requ
 	out := map[string]any{"ok": true}
 	if has && txt != "" {
 		out["reply_text"] = txt
+		// Лео мог сменить язык по просьбе в чате — мини-апп подхватывает ui_lang из ответа.
+		if lang := s.bot.GetMiniappUILangForAPI(parsed.User.ID, s.bot.MonetizedChatID()); lang != "" {
+			out["ui_lang"] = lang
+		}
 	}
 	_ = json.NewEncoder(w).Encode(out)
 }

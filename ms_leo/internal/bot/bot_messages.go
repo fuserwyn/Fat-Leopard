@@ -36,6 +36,25 @@ func (b *Bot) handleMessage(msg *tgbotapi.Message, personalReplyCh chan<- string
 		return
 	}
 
+	// Команды профиля обычной фразой в личке с Лео: «возьми больничный», «я выздоровел»,
+	// «переключи язык на английский», «напоминай в 19:00» и т.п. Больничный уходит в тот же
+	// путь, что #sick_leave / #healthy из профиля; язык и напоминания применяются сразу.
+	if isPrivateLeoChat(msg) && text != "" && !leopardmoney.IsTrainingReportLine(text) &&
+		!containsAny(strings.ToLower(text), "#sick_leave", "#sickleave", "#healthy") && !b.userInSupportSession(msg.From.ID) {
+		switch cmd := parseLeoChatCommand(text); cmd.Kind {
+		case leoCmdSickOn:
+			text = "#sick_leave " + text
+			msg.Text = text
+		case leoCmdSickOff:
+			text = "#healthy " + text
+			msg.Text = text
+		case leoCmdLang, leoCmdReminderOn, leoCmdReminderOff:
+			if b.tryHandleLeoChatSettingsCommand(msg, cmd, personalReplyCh) {
+				return
+			}
+		}
+	}
+
 	// Хештеги команд (#sick_leave, #healthy, …). Отчёт о тренировке — только формат мини-аппа, не #training_done.
 	hasTrainingReport := leopardmoney.IsTrainingReportLine(text)
 	hasSickLeave := strings.Contains(strings.ToLower(text), "#sick_leave")

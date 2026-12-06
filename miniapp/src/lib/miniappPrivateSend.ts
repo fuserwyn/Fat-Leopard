@@ -1,8 +1,8 @@
 /** Отправка текста в личку бота через ms_leo (как ChatScreen). */
 
 import { isModerationError, moderationUserMessage } from "./moderationMessages";
-import { getStoredUILang } from "./uiLang";
-import { pick } from "./i18n";
+import { getStoredUILang, setUILang } from "./uiLang";
+import { isUILang, pick } from "./i18n";
 
 /** Строка на языке пользователя (ru|en). */
 const L = (ru: string, en: string): string => pick(getStoredUILang(), ru, en);
@@ -22,6 +22,11 @@ export type MiniappSendOptions = {
   awaitReply?: boolean;
 };
 
+/** Лео мог сменить язык по просьбе в чате («switch to English») — подхватываем ui_lang из ответа. */
+function applyServerUILang(raw: unknown): void {
+  if (isUILang(raw) && raw !== getStoredUILang()) setUILang(raw);
+}
+
 async function pollPendingReplies(initData: string): Promise<string[]> {
   const parts: string[] = [];
   const deadline = Date.now() + 4 * 60 * 1000;
@@ -34,10 +39,11 @@ async function pollPendingReplies(initData: string): Promise<string[]> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ init_data: initData }),
     });
-    const pj = (await pr.json().catch(() => ({}))) as { reply_text?: string; error?: string; ok?: boolean };
+    const pj = (await pr.json().catch(() => ({}))) as { reply_text?: string; error?: string; ok?: boolean; ui_lang?: string };
     if (!pr.ok) {
       throw new Error(pj.error ?? L(`Ошибка poll ${pr.status}`, `Poll error ${pr.status}`));
     }
+    applyServerUILang(pj.ui_lang);
     const chunk = pj.reply_text?.trim();
     if (chunk) {
       gotAny = true;
