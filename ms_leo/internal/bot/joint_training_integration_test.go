@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"leo-bot/internal/game/leopardmoney"
+	"leo-bot/internal/utils"
+
 	initdata "github.com/telegram-mini-apps/init-data-golang"
 )
 
@@ -195,5 +198,52 @@ func TestSearchJointTrainingMentionsForViewer(t *testing.T) {
 
 	if _, err := b.SearchJointTrainingMentionsForViewer(777777, initdata.InitData{}, ""); !errors.Is(err, ErrTrainingFeedSocialForbidden) {
 		t.Fatalf("не участник стаи: %v", err)
+	}
+}
+
+// Отмеченному участнику стаи совместная тренировка засчитывается: стрик, кубки,
+// запись в истории — не чаще раза в день. Выбывшему из стаи не засчитывается.
+func TestJointTrainingCreditsTaggedMember(t *testing.T) {
+	b, tg, db := newIntegrationBot(t, nil)
+	seedMember(t, db, itUser, "leopard", false)
+	const (
+		partner = int64(557002)
+		kicked  = int64(557003)
+	)
+	seedMember(t, db, partner, "vasya", false)
+	seedMember(t, db, kicked, "olga_run", true)
+	setTrainingHistory(t, db, partner, 4, 4, 1)
+
+	const report = "бег, 30 мин, интенсивность 3/5\n\nс @vasya и @olga_run"
+	logWorkout(b, itUser, report)
+
+	today := utils.GetMoscowTime().Format("2006-01-02")
+	wantCups := leopardmoney.TrainingCupsFromReportText(report)
+	st := memberStateOf(t, db, partner)
+	if st.Streak != 5 || st.Cups != wantCups || st.LastTraining != today {
+		t.Fatalf("напарнику не засчитано: %+v (cups ждали %d)", st, wantCups)
+	}
+	if n := count(t, db, `SELECT COUNT(*) FROM training_sessions WHERE user_id = $1 AND session_date = $2`, partner, today); n != 1 {
+		t.Fatalf("сессий напарника: %d", n)
+	}
+	if got := joinedTexts(tg.textsTo(partner)); !strings.Contains(got, "counts for you too") {
+		t.Fatalf("напарнику о зачёте: %q", got)
+	}
+	if n := count(t, db, `SELECT COUNT(*) FROM training_sessions WHERE user_id = $1`, kicked); n != 0 {
+		t.Fatalf("выбывшему засчитано: %d", n)
+	}
+
+	// Повторная отметка в тот же день: уведомление есть, второго зачёта нет.
+	tg.reset()
+	logWorkout(b, itUser, report)
+	if st2 := memberStateOf(t, db, partner); st2 != st {
+		t.Fatalf("повторный зачёт за день: %+v → %+v", st, st2)
+	}
+	if n := count(t, db, `SELECT COUNT(*) FROM training_sessions WHERE user_id = $1`, partner); n != 1 {
+		t.Fatalf("сессий напарника после повтора: %d", n)
+	}
+	got := joinedTexts(tg.textsTo(partner))
+	if !strings.Contains(got, "joint workout") || strings.Contains(got, "counts for you too") {
+		t.Fatalf("повторное уведомление: %q", got)
 	}
 }

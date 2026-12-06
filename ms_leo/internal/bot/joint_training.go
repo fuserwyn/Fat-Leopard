@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"leo-bot/internal/database"
+	"leo-bot/internal/domain"
+	"leo-bot/internal/game/leopardmoney"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	initdata "github.com/telegram-mini-apps/init-data-golang"
@@ -13,7 +15,8 @@ import (
 
 // Совместная workout: в отчёте о тренировке отмечают напарника через @ник
 // Telegram или @имя участника стаи. Участнику стаи приходит уведомление, что его
-// taggedи на совместной тренировке. Если отмеченного в стае нет, ему уходит
+// отметили на совместной тренировке, и тренировка засчитывается ему тоже
+// (не чаще раза в день, см. creditJointTraining). Если отмеченного в стае нет, ему уходит
 // инвайт с личной ссылкой отметившего (?start=ref-<id>) — друг засчитывается
 // приглашением. Бот не может написать первым тому, кто ни разу не открывал бота:
 // тогда ссылку для пересылки получает сам отметивший.
@@ -119,7 +122,11 @@ func (b *Bot) notifyJointTrainingMentions(packChatID, authorUserID int64, author
 		}
 		notified[uid] = struct{}{}
 		lang := b.EffectiveUILang(uid)
-		b.sendTrainingThreadCommentDM(uid, jointTrainingMemberText(lang, socialNameOr(cn, lang), gender, text))
+		msg := jointTrainingMemberText(lang, socialNameOr(cn, lang), gender, text)
+		if b.creditJointTraining(packChatID, uid, text) {
+			msg += "\n\n" + jointTrainingCreditedText(lang)
+		}
+		b.sendTrainingThreadCommentDM(uid, msg)
 	}
 
 	link := referralLink(botName, authorUserID)
@@ -129,6 +136,84 @@ func (b *Bot) notifyJointTrainingMentions(packChatID, authorUserID int64, author
 	for _, tok := range outside {
 		b.inviteToJointTraining(packChatID, authorUserID, cn, gender, tok, text, link)
 	}
+}
+
+// jointTrainingCreditedText — приписка к уведомлению: тренировку засчитали отмеченному.
+func jointTrainingCreditedText(lang i18n.Lang) string {
+	return pickLang(lang,
+		"✅ Тренировка засчитана и тебе — стрик и кубки обновлены.",
+		"✅ The workout counts for you too — streak and cups updated.")
+}
+
+// creditJointTraining засчитывает тренировку участнику стаи, которого отметили в
+// чужом отчёте: стрик, кубки, история, свежее окно неактивности. Не чаще раза в
+// день — если сегодня тренировка уже есть, повторно не засчитываем. Отчёт
+// напарника заново не разбирается, поэтому цепочки отметок не возникает.
+func (b *Bot) creditJointTraining(packChatID, userID int64, text string) bool {
+	ml, err := b.db.GetMessageLog(userID, packChatID)
+	if err != nil || ml == nil {
+		if err != nil {
+			b.logger.Warnf("joint training credit log user=%d: %v", userID, err)
+		}
+		return false
+	}
+	localNow := b.getUserLocalNow(ml.TimezoneOffsetFromMoscow)
+	today := localNow.Format("2006-01-02")
+	if ml.LastTrainingDate != nil && *ml.LastTrainingDate == today {
+		return false
+	}
+	username := strings.TrimSpace(ml.Username)
+
+	effectiveLast := ml.LastTrainingDate
+	if ml.LastTrainingDate != nil {
+		if ss, se, ok := b.sickWindowLocalDates(ml, today); ok {
+			adj := sickAdjustedLastTrainingDate(*ml.LastTrainingDate, today, ss, se)
+			effectiveLast = &adj
+		}
+	}
+	b.startTimer(userID, packChatID, username)
+	if err := b.db.ClearSickLeaveStateOnTraining(userID, packChatID); err != nil {
+		b.logger.Warnf("joint training clear sick leave user=%d: %v", userID, err)
+	}
+
+	newStreak, sameDay := ComputeStreakDays(effectiveLast, ml.StreakDays, localNow)
+	cupsAdd := leopardmoney.TrainingCupsFromReportText(text)
+	if err := b.db.AddCups(userID, packChatID, cupsAdd); err != nil {
+		b.logger.Warnf("joint training add cups user=%d: %v", userID, err)
+	}
+	if err := b.db.UpdateStreak(userID, packChatID, newStreak, today); err != nil {
+		b.logger.Warnf("joint training streak user=%d: %v", userID, err)
+		return false
+	}
+	b.challengeOnTraining(userID, today, streakContinues(ml.StreakDays, newStreak, sameDay))
+	b.referralOnTraining(userID)
+
+	if ml2, _ := b.db.GetMessageLog(userID, packChatID); ml2 != nil {
+		record := ml2.MaxStreakDays
+		if record < newStreak {
+			record = newStreak
+		}
+		want := leopardmoney.AchievementsCountForStreak(record)
+		if want > ml2.AchievementCount && want <= leopardmoney.MaxAchievements {
+			ml2.AchievementCount = want
+			ml2.LastAchievementStreakLevel = leopardmoney.LastAchievementMilestoneForStreak(record)
+			_ = b.db.SaveMessageLog(ml2)
+		}
+	}
+
+	if err := b.db.SaveTrainingSession(&domain.TrainingSession{
+		UserID:         userID,
+		ChatID:         packChatID,
+		SessionDate:    today,
+		MessageText:    text,
+		TrainingsCount: 1,
+		CupsAdded:      cupsAdd,
+	}); err != nil {
+		b.logger.Warnf("joint training session user=%d: %v", userID, err)
+	} else {
+		b.MaybeGrantPackWeeklyGoalBonus(packChatID)
+	}
+	return true
 }
 
 // inviteToJointTraining — инвайт в стаю отмеченному @username, которого в стае нет.
