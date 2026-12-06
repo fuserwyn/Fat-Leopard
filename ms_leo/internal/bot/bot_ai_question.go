@@ -37,6 +37,12 @@ func (b *Bot) handleAIQuestion(msg *tgbotapi.Message, questionText string, perso
 	if b.aiClient == nil {
 		b.logger.Warn("AI client is nil, cannot process question")
 		help := pickLang(lang, "❌ ИИ функции недоступны. Проверьте настройки OpenRouter API.", "❌ AI features are unavailable. Check your OpenRouter API settings.")
+		// Вопрос о статистике отвечаем цифрами профиля и без модели.
+		if isPrivateLeoChat(msg) && parseLeoChatCommand(questionText).Kind == leoCmdStats {
+			if st, cups, ok := b.leoUserStats(msg.From.ID); ok {
+				help = leoStatsPlainReply(lang, st, cups)
+			}
+		}
 		miniReply(help)
 		if !skipTelegram {
 			b.api.Send(tgbotapi.NewMessage(msg.Chat.ID, help))
@@ -142,6 +148,13 @@ func (b *Bot) handleAIQuestion(msg *tgbotapi.Message, questionText string, perso
 		}
 		aiSec.users.WriteString(formatUserEntityLine(userLog, cups, remaining))
 		aiSec.users.WriteString("\n")
+	}
+	// «Какая у меня статистика?» в личке — даём Лео те же цифры, что на экране профиля.
+	if isPrivateLeoChat(msg) && parseLeoChatCommand(questionText).Kind == leoCmdStats {
+		if st, cups, ok := b.leoUserStats(msg.From.ID); ok {
+			aiSec.users.WriteString(leoStatsFactsLine(st, cups))
+			aiSec.users.WriteString("\n")
+		}
 	}
 
 	// Недавний контекст беседы: общий чат — только pack_group; личка — user_messages / личный чат.
