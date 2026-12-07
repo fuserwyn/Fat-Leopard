@@ -243,6 +243,7 @@ const en: Dict = {
   "workout.type.gymnastics": "Gymnastics",
   "workout.type.morning_exercise": "Morning mobility",
   "workout.type.climbing": "Climbing",
+  "workout.type.ski": "Skiing",
   "workout.type.other": "Other",
 
   "theme.dark": "Dark",
@@ -629,6 +630,7 @@ const ru: Dict = {
   "workout.type.gymnastics": "Гимнастика",
   "workout.type.morning_exercise": "Утренняя зарядка",
   "workout.type.climbing": "Скалолазание",
+  "workout.type.ski": "Лыжи",
   "workout.type.other": "Другое",
 
   "theme.dark": "Тёмная",

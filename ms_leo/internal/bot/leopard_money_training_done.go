@@ -87,6 +87,8 @@ func trainingCategoryLabelRu(categoryID string) string {
 		return "зарядка"
 	case "climbing":
 		return "скалолазание"
+	case "ski":
+		return "лыжи"
 	default:
 		return "другое"
 	}

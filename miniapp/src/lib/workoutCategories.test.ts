@@ -7,6 +7,8 @@ import {
   trainingDoneCategoryDisplayLabel,
   trainingDoneMatchesCategory,
   trainingDoneMatchesAnyCategory,
+  trainingDoneCategoryEmoji,
+  workoutCategoryLabel,
   WORKOUT_CATEGORY_OPTIONS,
 } from "./workoutCategories";
 
@@ -67,6 +69,15 @@ describe("parseTrainingDoneCategories — мультивыбор", () => {
       "climbing",
       "stretch",
     ]);
+  });
+
+  it("разбирает лыжи как отдельный вид", () => {
+    expect(parseTrainingDoneCategories("лыжи, 60 мин, инт. 3/5")).toEqual(["ski"]);
+    expect(parseTrainingDoneCategories("Skiing, 60 min, int. 3/5")).toEqual(["ski"]);
+    expect(parseTrainingDoneCategories("лыжи + растяжка, 80 мин, инт. 3/5")).toEqual(["ski", "stretch"]);
+    expect(trainingDoneCategoryEmoji("лыжи, 60 мин, инт. 3/5")).toBe("⛷️");
+    expect(workoutCategoryLabel("ski", "ru")).toBe("Лыжи");
+    expect(workoutCategoryLabel("ski", "en")).toBe("Skiing");
   });
 
   it("нераспознанный формат → пустой массив", () => {

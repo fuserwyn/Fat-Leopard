@@ -51,3 +51,10 @@ func TestRemapReactionEmojiKeepsValid(t *testing.T) {
 		t.Fatalf("valid emoji must stay, got %q", got)
 	}
 }
+
+func TestAllowedEmojisForReportSki(t *testing.T) {
+	allowed := AllowedEmojisForReport("лыжи, 60 мин, инт. 3/5")
+	if !isEmojiInList("⛷️", allowed) {
+		t.Fatal("expected ski emoji for ski report")
+	}
+}

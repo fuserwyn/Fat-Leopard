@@ -27,6 +27,7 @@ export type WorkoutCategoryId =
   | "gymnastics"
   | "morning_exercise"
   | "climbing"
+  | "ski"
   | "other";
 
 export type WorkoutCategoryOption = { id: WorkoutCategoryId; label: string; emoji: string };
@@ -58,6 +59,7 @@ export const WORKOUT_CATEGORY_OPTIONS: WorkoutCategoryOption[] = [
   { id: "gymnastics", label: "Gymnastics", emoji: "🙆" },
   { id: "morning_exercise", label: "Morning mobility", emoji: "☀️" },
   { id: "climbing", label: "Climbing", emoji: "🧗" },
+  { id: "ski", label: "Skiing", emoji: "⛷️" },
   { id: "other", label: "Other", emoji: "✨" },
 ];
 
@@ -88,6 +90,7 @@ const WORKOUT_CATEGORY_LABELS_RU: Record<WorkoutCategoryId, string> = {
   gymnastics: "Гимнастика",
   morning_exercise: "Зарядка",
   climbing: "Скалолазание",
+  ski: "Лыжи",
   other: "Другое",
 };
 
@@ -224,6 +227,7 @@ const LEGACY_LABEL_TO_ID: Record<string, WorkoutCategoryId> = {
   гимнастика: "gymnastics",
   зарядка: "morning_exercise",
   скалолазание: "climbing",
+  лыжи: "ski",
   другое: "other",
 };
 
