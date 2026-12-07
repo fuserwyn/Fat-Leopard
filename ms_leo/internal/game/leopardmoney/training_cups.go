@@ -90,7 +90,7 @@ func ActivityCoeff(categoryID string) float64 {
 		return 0.8
 	case "rowing", "workout", "strength", "kettlebell", "dance", "pole", "gymnastics", "other":
 		return 1.0
-	case "swim", "bike", "run", "cardio", "jump_rope", "rollerblade", "basketball", "football", "volleyball", "tennis", "padel", "climbing":
+	case "swim", "bike", "run", "cardio", "jump_rope", "rollerblade", "basketball", "football", "volleyball", "tennis", "padel", "climbing", "ski":
 		return 1.2
 	case "crossfit", "hiit":
 		return 1.5
@@ -109,34 +109,35 @@ var (
 
 // labelToCategoryID — русские подписи из UI (нижний регистр) → id.
 var labelToCategoryID = map[string]string{
-	"бег":       "run",
-	"ходьба":    "walk",
-	"велосипед": "bike",
-	"плавание":  "swim",
-	"йога":      "yoga",
-	"гребля":    "rowing",
-	"воркаут":   "workout",
-	"кроссфит":  "crossfit",
-	"растяжка":  "stretch",
-	"танцы":     "dance",
-	"hiit":      "hiit",
-	"кардио":    "cardio",
-	"гиря":      "kettlebell",
-	"силовая":   "strength",
-	"скакалка":  "jump_rope",
-	"пилон":     "pole",
-	"ролики":    "rollerblade",
-	"баскетбол": "basketball",
-	"футбол":    "football",
-	"волейбол":  "volleyball",
-	"теннис":    "tennis",
-	"падел":       "padel",
-	"гимнастика":  "gymnastics",
-	"зарядка":     "morning_exercise",
+	"бег":          "run",
+	"ходьба":       "walk",
+	"велосипед":    "bike",
+	"плавание":     "swim",
+	"йога":         "yoga",
+	"гребля":       "rowing",
+	"воркаут":      "workout",
+	"кроссфит":     "crossfit",
+	"растяжка":     "stretch",
+	"танцы":        "dance",
+	"hiit":         "hiit",
+	"кардио":       "cardio",
+	"гиря":         "kettlebell",
+	"силовая":      "strength",
+	"скакалка":     "jump_rope",
+	"пилон":        "pole",
+	"ролики":       "rollerblade",
+	"баскетбол":    "basketball",
+	"футбол":       "football",
+	"волейбол":     "volleyball",
+	"теннис":       "tennis",
+	"падел":        "padel",
+	"гимнастика":   "gymnastics",
+	"зарядка":      "morning_exercise",
 	"скалолазание": "climbing",
-	"другое":      "other",
-	"отжимания": "other",
-	"отжимание": "other",
+	"лыжи":         "ski",
+	"другое":       "other",
+	"отжимания":    "other",
+	"отжимание":    "other",
 }
 
 // IsTrainingReportLine — первая строка похожа на отчёт о тренировке из мини-аппа.

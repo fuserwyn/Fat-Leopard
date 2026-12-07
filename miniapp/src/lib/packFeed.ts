@@ -97,6 +97,7 @@ export const TRAINING_CATEGORY_REACTION_EMOJI: Record<WorkoutCategoryId, string>
   gymnastics: "🙆",
   morning_exercise: "☀️",
   climbing: "🧗",
+  ski: "⛷️",
   other: "✨",
 };
 

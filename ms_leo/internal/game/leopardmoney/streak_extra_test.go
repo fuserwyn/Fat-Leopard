@@ -95,6 +95,7 @@ func TestParseTrainingDoneReport_table(t *testing.T) {
 		{"gymnastics", "гимнастика, 45 мин, инт. 3/5", 45, 3, "gymnastics", true},
 		{"morning_exercise", "зарядка, 15 мин, инт. 2/5", 15, 2, "morning_exercise", true},
 		{"climbing", "скалолазание, 90 мин, инт. 4/5", 90, 4, "climbing", true},
+		{"ski", "лыжи, 60 мин, инт. 3/5", 60, 3, "ski", true},
 		{"with hashtag prefix", "#training_done — йога, 30 мин, инт. 2/5", 30, 2, "yoga", true},
 		{"intensity defaults to 1", "ходьба, 20 мин", 20, 1, "walk", true},
 		{"unknown label -> other", "квиддич, 10 мин, инт. 4/5", 10, 4, "other", true},
@@ -130,6 +131,7 @@ func TestActivityCoeff(t *testing.T) {
 		{"gymnastics", 1.0},
 		{"morning_exercise", 0.8},
 		{"climbing", 1.2},
+		{"ski", 1.2},
 		{"hiit", 1.5},
 		{"crossfit", 1.5},
 		{"  RUN  ", 1.2}, // тримминг + регистр
