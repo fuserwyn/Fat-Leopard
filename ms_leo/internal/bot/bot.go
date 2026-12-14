@@ -399,8 +399,12 @@ func (b *Bot) handleUpdate(update tgbotapi.Update) {
 func (b *Bot) dispatchTextMessageFromUser(msg *tgbotapi.Message, personalReplyCh chan<- string, trainingPhotoURLOverride string) {
 	b.logger.Infof("Received message from %d: %s", msg.From.ID, msg.Text)
 
-	if msg.Chat != nil && msg.Chat.IsPrivate() && msg.From != nil && b.isAdminTelegramUser(msg.From.ID) {
-		b.syncPrivateBottomKeyboard(msg.Chat.ID, msg.From.ID)
+	if msg.Chat != nil && msg.Chat.IsPrivate() && msg.From != nil {
+		if b.isAdminTelegramUser(msg.From.ID) {
+			b.syncPrivateBottomKeyboard(msg.Chat.ID, msg.From.ID)
+		}
+		// Синхронизируем menu/web_app для кнопки Open в списке чатов после оплаты и т.п.
+		b.applyMiniappMenuButtonForUser(msg.From.ID)
 	}
 
 	// Отчёт о тренировке из мини-аппа — не ответ мастеру и не вопрос в поддержку.
