@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"encoding/json"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,8 +15,9 @@ import (
 // доступ и ты не кикнут»). Глобально кнопку прописывает @BotFather (web_app);
 // per-user мы переопределяем её через setChatMenuButton:
 //
-//	paid + не кикнут → menu_button = {"type":"default"} → Telegram берёт глобальную
-//	    web_app-кнопку из BotFather (LeopardMiniApp) и показывает её этому юзеру.
+//	paid + не кикнут → menu_button = web_app с MINIAPP_WEB_APP_URL (тот же URL, что
+//	    у inline-кнопки «Открыть»). Явный web_app нужен, чтобы «Open» в списке чатов
+//	    Telegram запускал мини-аппу; одного {"type":"default"} для этого недостаточно.
 //	не paid / кикнут → menu_button = {"type":"commands"} → web_app в ЛС скрыт,
 //	    остаётся обычное меню команд.
 //
@@ -24,11 +26,12 @@ import (
 // достаточно: при рестарте мы заново синхронизируем состояние при первом контакте.
 const (
 	miniappMenuButtonDefault  = "default"
+	miniappMenuButtonWebApp   = "web_app"
 	miniappMenuButtonCommands = "commands"
 )
 
 // menuButtonState хранит последний успешно выставленный режим per-user.
-// Запись «default» / «commands». Используется как кеш, чтобы избежать дублей.
+// Запись «web_app» / «commands» / «default». Используется как кеш, чтобы избежать дублей.
 var menuButtonState sync.Map
 
 // applyMiniappMenuButtonForUser приводит per-user setChatMenuButton к режиму,
@@ -44,10 +47,7 @@ func (b *Bot) applyMiniappMenuButtonForUser(userID int64) {
 	if !b.paywallActive() {
 		return
 	}
-	want := miniappMenuButtonDefault
-	if b.paywallPrivateNeedsPayFirst(userID) {
-		want = miniappMenuButtonCommands
-	}
+	want := b.miniappMenuButtonKindForUser(userID)
 	if v, ok := menuButtonState.Load(userID); ok {
 		if s, _ := v.(string); s == want {
 			return
@@ -61,6 +61,16 @@ func (b *Bot) applyMiniappMenuButtonForUser(userID int64) {
 	b.logger.Infof("miniapp menu button: user=%d set to %s", userID, want)
 }
 
+func (b *Bot) miniappMenuButtonKindForUser(userID int64) string {
+	if b.paywallPrivateNeedsPayFirst(userID) {
+		return miniappMenuButtonCommands
+	}
+	if strings.TrimSpace(b.config.MiniappWebAppURL) != "" {
+		return miniappMenuButtonWebApp
+	}
+	return miniappMenuButtonDefault
+}
+
 // setUserMenuButton дёргает sync setChatMenuButton с явным chat_id (= userID для ЛС).
 // Прокидываем сырые параметры через MakeRequest: tgbotapi.v5 не имеет хелпера для
 // этого метода, а нам важна только пара полей.
@@ -68,16 +78,39 @@ func (b *Bot) setUserMenuButton(userID int64, kind string) error {
 	params := tgbotapi.Params{
 		"chat_id": strconv.FormatInt(userID, 10),
 	}
-	switch kind {
-	case miniappMenuButtonDefault:
-		params["menu_button"] = `{"type":"default"}`
-	case miniappMenuButtonCommands:
-		params["menu_button"] = `{"type":"commands"}`
-	default:
-		params["menu_button"] = `{"type":"default"}`
+	var err error
+	params["menu_button"], err = menuButtonPayload(b, userID, kind)
+	if err != nil {
+		return err
 	}
-	_, err := b.api.MakeRequest("setChatMenuButton", params)
+	_, err = b.api.MakeRequest("setChatMenuButton", params)
 	return err
+}
+
+func menuButtonPayload(b *Bot, userID int64, kind string) (string, error) {
+	switch kind {
+	case miniappMenuButtonCommands:
+		return `{"type":"commands"}`, nil
+	case miniappMenuButtonDefault:
+		return `{"type":"default"}`, nil
+	case miniappMenuButtonWebApp:
+		url := strings.TrimSpace(b.config.MiniappWebAppURL)
+		if url == "" {
+			return `{"type":"default"}`, nil
+		}
+		text := b.userText(userID, "Открыть", "Open")
+		raw, err := json.Marshal(map[string]any{
+			"type":    "web_app",
+			"text":    text,
+			"web_app": map[string]string{"url": url},
+		})
+		if err != nil {
+			return "", err
+		}
+		return string(raw), nil
+	default:
+		return `{"type":"default"}`, nil
+	}
 }
 
 // miniappOpenInlineKeyboard возвращает inline-клавиатуру с одной web_app-кнопкой
